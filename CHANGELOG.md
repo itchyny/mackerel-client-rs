@@ -1,4 +1,9 @@
 # Changelog
+## [v0.7.1](https://github.com/itchyny/mackerel-client-rs/compare/v0.7.0..v0.7.1) (2026-12-25)
+* support Google Chat channels
+* support `is_stacked` of query graphs of dashboard widgets
+* support `is_auto_delete_enabled` of graph definitions
+
 ## [v0.7.0](https://github.com/itchyny/mackerel-client-rs/compare/v0.6.6..v0.7.0) (2026-11-18)
 * implement logs APIs: `list_logs` and `list_saved_log_searches`
 * implement traces APIs: `list_traces` and `get_trace`
