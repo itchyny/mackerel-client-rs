@@ -33,6 +33,7 @@ pub enum ChannelValue {
     MicrosoftTeams(MicrosoftTeamsChannel),
     Webhook(WebhookChannel),
     AmazonEventBridge(AmazonEventBridgeChannel),
+    GoogleChat(GoogleChatChannel),
 }
 
 /// An email channel
@@ -263,6 +264,33 @@ pub struct AmazonEventBridgeChannel {
     pub suspended_at: Option<DateTime<Utc>>,
 }
 
+/// A Google Chat channel
+#[derive(PartialEq, Clone, Debug, TypedBuilder, Serialize, Deserialize)]
+#[builder(field_defaults(setter(into)))]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct GoogleChatChannel {
+    pub name: String,
+    #[builder(default, setter(strip_option))]
+    #[serde(
+        default,
+        with = "chrono::serde::ts_seconds_option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub suspended_at: Option<DateTime<Utc>>,
+    pub url: String,
+    #[builder(
+        default,
+        setter(transform = |events: impl IntoIterator<Item = NotificationEvent>| events
+            .into_iter().collect::<Vec<_>>()),
+    )]
+    #[serde(default)]
+    pub events: Vec<NotificationEvent>,
+    #[builder(default, setter(!into, strip_option))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub add_to_default_notification_group: Option<bool>,
+}
+
 impl From<EmailChannel> for ChannelValue {
     fn from(channel: EmailChannel) -> Self {
         Self::Email(channel)
@@ -329,6 +357,12 @@ impl From<AmazonEventBridgeChannel> for ChannelValue {
     }
 }
 
+impl From<GoogleChatChannel> for ChannelValue {
+    fn from(channel: GoogleChatChannel) -> Self {
+        Self::GoogleChat(channel)
+    }
+}
+
 impl ChannelValue {
     /// Returns the name of the channel.
     pub fn name(&self) -> String {
@@ -344,6 +378,7 @@ impl ChannelValue {
             Self::MicrosoftTeams(channel) => channel.name.clone(),
             Self::Webhook(channel) => channel.name.clone(),
             Self::AmazonEventBridge(channel) => channel.name.clone(),
+            Self::GoogleChat(channel) => channel.name.clone(),
         }
     }
 
@@ -361,6 +396,7 @@ impl ChannelValue {
             Self::MicrosoftTeams(channel) => channel.suspended_at,
             Self::Webhook(channel) => channel.suspended_at,
             Self::AmazonEventBridge(channel) => channel.suspended_at,
+            Self::GoogleChat(channel) => channel.suspended_at,
         }
     }
 }
@@ -633,6 +669,31 @@ mod tests {
         })
     }
 
+    fn google_chat_channel_example() -> Channel {
+        Channel::builder()
+            .id("channel13")
+            .value(
+                GoogleChatChannel::builder()
+                    .name("Example Google Chat Channel")
+                    .url("https://chat.googleapis.com/v1/spaces/example/messages")
+                    .events([NotificationEvent::Alert, NotificationEvent::AlertGroup])
+                    .add_to_default_notification_group(false)
+                    .build(),
+            )
+            .build()
+    }
+
+    fn google_chat_channel_json_example() -> serde_json::Value {
+        json!({
+            "id": "channel13",
+            "type": "google-chat",
+            "name": "Example Google Chat Channel",
+            "url": "https://chat.googleapis.com/v1/spaces/example/messages",
+            "events": ["alert", "alertGroup"],
+            "addToDefaultNotificationGroup": false,
+        })
+    }
+
     #[rstest]
     #[case(email_channel_example(), email_channel_json_example())]
     #[case(slack_channel_example(), slack_channel_json_example())]
@@ -657,6 +718,7 @@ mod tests {
         amazon_event_bridge_channel_example(),
         amazon_event_bridge_json_example()
     )]
+    #[case(google_chat_channel_example(), google_chat_channel_json_example())]
     fn test_channel_json(#[case] channel: Channel, #[case] json: serde_json::Value) {
         assert_eq!(serde_json::to_value(&channel).unwrap(), json);
         assert_eq!(channel, serde_json::from_value(json).unwrap());
@@ -680,6 +742,7 @@ mod tests {
         amazon_event_bridge_channel_example(),
         "Example AmazonEventBridge Channel"
     )]
+    #[case(google_chat_channel_example(), "Example Google Chat Channel")]
     fn test_channel_name(#[case] channel: Channel, #[case] name_str: &str) {
         assert_eq!(channel.name(), name_str);
     }
