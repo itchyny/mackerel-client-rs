@@ -191,9 +191,12 @@ pub enum DashboardGraph {
     Expression {
         expression: String,
     },
+    #[serde(rename_all = "camelCase")]
     Query {
         query: String,
         legend: String,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        is_stacked: bool,
     },
     Unknown {},
 }
@@ -574,6 +577,7 @@ mod tests {
         DashboardGraph::Query {
             query: "container.cpu.utilization{label=\"value\"}".to_string(),
             legend: "cpu.utilization {{k8s.node.name}}".to_string(),
+            is_stacked: false,
         }
     }
 
@@ -585,12 +589,30 @@ mod tests {
         })
     }
 
+    fn dashboard_graph_example6() -> DashboardGraph {
+        DashboardGraph::Query {
+            query: "container.cpu.utilization{label=\"value\"}".to_string(),
+            legend: "cpu.utilization {{k8s.node.name}}".to_string(),
+            is_stacked: true,
+        }
+    }
+
+    fn json_dashboard_graph_example6() -> serde_json::Value {
+        json!({
+            "type": "query",
+            "query": "container.cpu.utilization{label=\"value\"}",
+            "legend": "cpu.utilization {{k8s.node.name}}",
+            "isStacked": true,
+        })
+    }
+
     #[rstest]
     #[case(dashboard_graph_example1(), json_dashboard_graph_example1())]
     #[case(dashboard_graph_example2(), json_dashboard_graph_example2())]
     #[case(dashboard_graph_example3(), json_dashboard_graph_example3())]
     #[case(dashboard_graph_example4(), json_dashboard_graph_example4())]
     #[case(dashboard_graph_example5(), json_dashboard_graph_example5())]
+    #[case(dashboard_graph_example6(), json_dashboard_graph_example6())]
     fn test_dashboard_graph_json(#[case] graph: DashboardGraph, #[case] json: serde_json::Value) {
         assert_eq!(serde_json::to_value(&graph).unwrap(), json);
         assert_eq!(graph, serde_json::from_value(json).unwrap());
