@@ -23,6 +23,11 @@ pub struct GraphDefinition {
     #[builder(default)]
     #[serde(default)]
     pub metrics: Vec<GraphMetric>,
+    /// Whether the metrics are deleted automatically, which is treated as `true` if omitted.
+    /// It can be set to `false` only if a metric name contains a wildcard.
+    #[builder(default, setter(!into, strip_option))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_auto_delete_enabled: Option<bool>,
 }
 
 /// A graph metric
@@ -110,9 +115,30 @@ mod tests {
         })
     }
 
+    fn graph_definition_example3() -> GraphDefinition {
+        GraphDefinition::builder()
+            .name("custom.metric.#")
+            .unit(GraphUnit::Integer)
+            .metrics([GraphMetric::builder().name("custom.metric.#.*").build()])
+            .is_auto_delete_enabled(false)
+            .build()
+    }
+
+    fn json_example3() -> serde_json::Value {
+        json!({
+            "name": "custom.metric.#",
+            "unit": "integer",
+            "metrics": [
+                { "name": "custom.metric.#.*" },
+            ],
+            "isAutoDeleteEnabled": false,
+        })
+    }
+
     #[rstest]
     #[case(graph_definition_example1(), json_example1())]
     #[case(graph_definition_example2(), json_example2())]
+    #[case(graph_definition_example3(), json_example3())]
     fn test_graph_definition(
         #[case] graph_definition: GraphDefinition,
         #[case] json: serde_json::Value,
